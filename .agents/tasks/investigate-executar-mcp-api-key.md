@@ -1,0 +1,27 @@
+# Investigação: erro `MCP_API_KEY` ao executar `Executar.bat`
+
+## Resposta resumida
+
+`ERRO: configure MCP_API_KEY no .env.` é emitido pela pré-validação de `C:\GIT\ExtrairRAG-BancoDados\Executar.bat`, antes de iniciar o servidor. A validação procura no `.env` da raiz uma linha não vazia que comece exatamente com `MCP_API_KEY=`. Na configuração local examinada, essa variável não está no `.env`, e também não está definida no ambiente do processo. Portanto, o erro observado decorre de configuração ausente no checkout atual, não de uma falha posterior do servidor nem de um valor presente que o script não reconheça.
+
+`Executar.bat` configura `MCP_HOST=0.0.0.0`, ou seja, aceita conexões de rede. Nessa configuração, o servidor exige TLS e uma chave. `MCP_API_KEY` é um token Bearer compartilhado, sem formato ou comprimento mínimo impostos pelo código; deve ser gerado localmente como segredo aleatório forte. Não use nem compartilhe o valor da senha PFX como chave.
+
+## Evidências
+
+- **`Executar.bat`, linhas 33–39:** se `MCP_API_KEY` não estiver definida no ambiente do próprio `.bat`, executa `findstr /r /c:"^MCP_API_KEY=." ".env"`. A expressão exige uma linha iniciada na primeira coluna por `MCP_API_KEY=`, seguida de ao menos um caractere. Se não encontrar essa forma, emite exatamente a mensagem relatada e encerra com código 1. Nomes em outra capitalização, comentários, espaços antes do nome ou espaços em torno do `=` não correspondem a esse teste. Um valor vazio não passa.
+- **Configuração local, verificada sem imprimir qualquer valor:** `.env` existe; nele não há linha ativa `MCP_API_KEY=`. A variável também não está definida no ambiente do processo que executou a verificação. O arquivo contém `SSL_PFX_PATH` não vazio, mas nenhum conteúdo de variável secreta foi exibido nem registrado neste relatório.
+- **`Executar.bat`, linhas 53–54 e 68–72:** após as validações, define `MCP_HOST=0.0.0.0` e inicia `npm run start:https`. A checagem da chave ocorre antes dessas operações e antes do teste da existência do build (linhas 47–50). A mensagem observada, portanto, é uma falha de pré-validação; ela não prova se os próximos passos vão funcionar.
+- **`package.json`, linha 12:** `start:https` executa Node com `--env-file=.env` e carrega o `index.js` compilado em `C:\MCP\totvs-rm-database-mcp-server`. O `.bat` não carrega a chave do `.env` na variável local antes da validação; ele apenas verifica a presença da linha. Depois, o Node lê o valor do arquivo ao iniciar.
+- **`src/index.ts`, linhas 15–18, 68–85 e 151–168:** a aplicação lê `MCP_API_KEY` do ambiente. A middleware `requireApiKey` verifica a rota `/mcp` (linha 112) e, quando a chave está configurada, aceita apenas o cabeçalho `Authorization: Bearer <token>` cujo token seja exatamente igual à chave. Para host que não seja loopback, a inicialização exige HTTPS e chave. Sem chave, a middleware permitiria tráfego com aviso, mas esse comportamento não se aplica ao `Executar.bat`, que força host não-loopback.
+- **Formato e documentação — `README.md`, linhas 89–90 e 111–122:** o README documenta que a publicação na LAN exige `MCP_HOST=0.0.0.0`, TLS e `MCP_API_KEY`; mostra a variável no `.env` e informa que o token configurado no cliente deve ser igual ao do servidor. O exemplo é um marcador, não uma chave real.
+- **Proteção local — `.gitignore`, linha 6:** `.env` está ignorado pelo Git. Isso reduz o risco de inclusão acidental, mas não protege o segredo de cópias, capturas de tela, logs ou compartilhamento manual.
+- **Testes existentes — `tests/index.test.ts`, linhas 123–145:** há cobertura de recusa de conexão de rede sem chave e de carregamento sem chave em stdio. Esses testes não exercitam a checagem de `findstr` de `Executar.bat`.
+
+## Conclusões e recomendações
+
+1. Edite localmente `C:\GIT\ExtrairRAG-BancoDados\.env` e acrescente uma linha sem comentário e sem espaços no nome ou ao redor do `=`: `MCP_API_KEY=<token aleatório forte>`. Não inclua aspas ou espaços supérfluos; mantenha uma única linha ativa com o nome exato. Não cole o token neste chat, em tickets, relatórios ou logs.
+2. Gere o token no próprio computador servidor com um gerador criptográfico, por exemplo, executando localmente `node -p "require('node:crypto').randomBytes(32).toString('hex')"`. Isso produz 32 bytes aleatórios codificados como 64 caracteres hexadecimais. O comando é uma recomendação para o operador gerar o próprio segredo; nenhum token foi gerado ou escolhido nesta investigação. Copie a saída apenas para o `.env` usando um editor local e evite registrá-la em histórico ou ferramenta compartilhada.
+3. Configure no cliente MCP o mesmo valor como cabeçalho `Authorization: Bearer <token>`. Envie o token somente por configuração local segura do cliente. Como `Executar.bat` publica na rede local, mantenha também TLS ativo e limite o acesso à rede/dispositivos necessários conforme o README.
+4. Salve `.env` e execute `Executar.bat` novamente localmente. Se a mensagem persistir, confira apenas a forma da linha e o nome/capitalização, sem revelar o valor. Se aparecer uma mensagem diferente, investigue essa próxima validação; a checagem da chave precede build e inicialização, então este achado não valida esses estágios.
+
+A investigação foi somente leitura, exceto pela gravação deste relatório no caminho solicitado. Nenhum código foi alterado, nenhum segredo foi impresso ou incluído, nenhuma chave foi escolhida e nenhum servidor foi iniciado ou reiniciado.
