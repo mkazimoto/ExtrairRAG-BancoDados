@@ -35,6 +35,9 @@ Você pode usar um arquivo `.env` ou definir diretamente na configuração do cl
 | Variável | Padrão | Descrição |
 |---|---|---|
 | `MCP_TRANSPORT` | `http` | Modo de transporte: `http` (StreamableHTTP) ou `stdio` |
+| `MCP_HOST` | `127.0.0.1` | Interface de escuta do servidor HTTP; use `0.0.0.0` para aceitar conexões da LAN |
+| `MCP_API_KEY` | *(vazio)* | Token Bearer; obrigatório ao aceitar conexões fora do localhost |
+| `PORT` | `3000` | Porta do servidor HTTP/HTTPS |
 | `DB_SERVER` | `localhost` | Endereço do SQL Server |
 | `DB_PORT` | `1433` | Porta do SQL Server |
 | `DB_DATABASE` | *(obrigatório)* | Nome do banco de dados RM |
@@ -42,8 +45,10 @@ Você pode usar um arquivo `.env` ou definir diretamente na configuração do cl
 | `DB_PASSWORD` | *(vazio)* | Senha SQL |
 | `DB_TRUST_CERT` | `true` | Confiar no certificado SSL |
 | `DB_REQUEST_TIMEOUT` | `30000` | Timeout de requisição em ms |
-| `SSL_CERT_PATH` | *(vazio = HTTP)* | Caminho absoluto do arquivo de certificado SSL (`.crt`/`.pem`) — se definido junto com `SSL_KEY_PATH`, o servidor sobe em HTTPS |
-| `SSL_KEY_PATH` | *(vazio = HTTP)* | Caminho absoluto do arquivo de chave privada SSL (`.key`) |
+| `SSL_CERT_PATH` | *(vazio)* | Caminho do certificado PEM; deve ser usado junto com `SSL_KEY_PATH` |
+| `SSL_KEY_PATH` | *(vazio)* | Caminho da chave privada PEM; deve ser usado junto com `SSL_CERT_PATH` |
+| `SSL_PFX_PATH` | *(vazio)* | Caminho de certificado e chave em arquivo PFX/P12 (prático no Windows); alternativo às variáveis PEM |
+| `SSL_PFX_PASSPHRASE` | *(vazio)* | Senha do arquivo PFX, se houver |
 
 ## Extrair Documentação do Banco de Dados
 
@@ -81,6 +86,33 @@ MCP_TRANSPORT=http npm run start
 npm run start
 ```
 
+Por padrão, o listener HTTP fica restrito ao próprio computador (`127.0.0.1`). Para publicar na LAN, configure `MCP_HOST=0.0.0.0`, `MCP_API_KEY` e TLS; o servidor recusa inicializar sem HTTPS e token quando o host não é loopback.
+
+### HTTPS na LAN (Windows)
+
+Gere um certificado de servidor autoassinado para o nome DNS ou IP pelo qual os clientes acessarão o MCP. Execute no PowerShell a partir da raiz do projeto:
+
+```powershell
+.\scripts\New-McpTlsCertificate.ps1 -DnsName "mcp-servidor"
+# ou, para acessar pelo IP:
+.\scripts\New-McpTlsCertificate.ps1 -IpAddress "192.168.1.50"
+```
+
+O script cria `certs\mcp-server.pfx` (chave privada) e `certs\mcp-server.cer` (certificado público), pedindo uma senha para o PFX. O `.pfx` fica ignorado pelo Git. Confie no `.cer` no Windows de cada computador cliente antes de conectar (abra `certmgr.msc` e importe em **Autoridades de Certificação Raiz Confiáveis > Certificados**). Nunca distribua o arquivo PFX.
+
+No `.env` do computador servidor, configure:
+
+```dotenv
+MCP_TRANSPORT=http
+MCP_HOST=0.0.0.0
+PORT=3000
+MCP_API_KEY=COLOQUE_UM_TOKEN_ALEATORIO_FORTE
+SSL_PFX_PATH=C:\caminho\do\projeto\certs\mcp-server.pfx
+SSL_PFX_PASSPHRASE=SENHA_USADA_NO_PFX
+```
+
+Use o hostname ou IP que consta no certificado ao ser solicitado pelo VS Code. O token digitado no VS Code deve ser igual a `MCP_API_KEY`. Libere a porta TCP 3000 somente no perfil de rede privada do Firewall do Windows e restrinja o acesso às redes/dispositivos necessários. Para certificado corporativo, prefira um certificado emitido pela CA da organização e confiável pelos clientes.
+
 ### Modo stdio
 ```bash
 # Defina MCP_TRANSPORT=stdio no .env ou diretamente
@@ -111,7 +143,7 @@ Adicione ao seu arquivo `.vscode/mcp.json` ou `settings.json`:
 }
 ```
 
-> **HTTPS:** Se as variáveis `SSL_CERT_PATH` e `SSL_KEY_PATH` estiverem configuradas, o servidor sobe em HTTPS. Neste caso, altere a `url` para `https://localhost:3000/mcp`.
+> Para HTTPS com certificado PEM use `SSL_CERT_PATH` e `SSL_KEY_PATH`; no Windows, também é possível configurar um PFX com `SSL_PFX_PATH` e `SSL_PFX_PASSPHRASE`. O exemplo deste repositório solicita o hostname/IP e o token ao iniciar a conexão.
 
 ### Via stdio
 
@@ -136,6 +168,7 @@ Adicione ao seu arquivo `.vscode/mcp.json` ou `settings.json`:
 ## Segurança
 
 - Todas as ferramentas funcionam **sem conexão com o banco**, lendo apenas os arquivos `.md` locais.
+- O listener usa loopback por padrão. A publicação em rede exige HTTPS e `MCP_API_KEY`.
 
 ## Estrutura do Projeto
 

@@ -2,7 +2,7 @@
   "servers": {
     "totvs-rm-database-mcp-server": {
       "type": "http",
-      "url": "http://localhost:3000/mcp",
+      "url": "https://${input:MCP_SERVER_HOST}:3001/mcp",
       "headers": {
         "Authorization": "Bearer ${input:MCP_TOTVS_RM_DATABASE_TOKEN}"
       }
@@ -14,6 +14,12 @@
       "type": "promptString",
       "description": "Token de autenticação MCP Server - TOTVS RM Database",
       "password": true
+    },
+    {
+      "id": "MCP_SERVER_HOST",
+      "type": "promptString",
+      "description": "Hostname ou IP do servidor MCP (deve corresponder ao certificado HTTPS)",
+      "default": "localhost"
     }
   ]
 }

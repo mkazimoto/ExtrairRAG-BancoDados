@@ -13,6 +13,7 @@ import { registerSqlValidator } from './tools/sql-validator.js';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
+const HOST = process.env.MCP_HOST ?? '127.0.0.1';
 const API_KEY = process.env.MCP_API_KEY ?? '';
 const TRANSPORT = (process.env.MCP_TRANSPORT ?? 'http').toLowerCase();
 
@@ -150,23 +151,42 @@ async function startHttp(): Promise<void> {
   // ── SSL / HTTPS ─────────────────────────────────────────────────────────
   const sslCertPath = process.env.SSL_CERT_PATH ?? '';
   const sslKeyPath = process.env.SSL_KEY_PATH ?? '';
-  const useHttps = !!(sslCertPath && sslKeyPath);
+  const sslPfxPath = process.env.SSL_PFX_PATH ?? '';
+  const hasPemCertificate = !!sslCertPath && !!sslKeyPath;
+  const isLoopbackHost = ['localhost', '127.0.0.1', '::1'].includes(HOST.toLowerCase());
+
+  if (!!sslCertPath !== !!sslKeyPath || (sslPfxPath && (sslCertPath || sslKeyPath))) {
+    throw new Error('Configure SSL_PFX_PATH ou ambos SSL_CERT_PATH e SSL_KEY_PATH, não ambos.');
+  }
+
+  const useHttps = !!sslPfxPath || hasPemCertificate;
+  if (!isLoopbackHost && !useHttps) {
+    throw new Error('HTTPS é obrigatório ao aceitar conexões fora do localhost. Configure o certificado TLS.');
+  }
+  if (!isLoopbackHost && !API_KEY) {
+    throw new Error('MCP_API_KEY é obrigatório ao aceitar conexões fora do localhost.');
+  }
 
   const protocol = useHttps ? 'https' : 'http';
 
   let httpServer: ReturnType<typeof app.listen>;
 
   if (useHttps) {
-    const sslOptions = {
-      cert: readFileSync(sslCertPath),
-      key: readFileSync(sslKeyPath),
-    };
-    httpServer = createHttpsServer(sslOptions, app).listen(PORT, () => {
-      process.stderr.write(`TOTVS RM MCP Server iniciado (StreamableHTTP) em https://localhost:${PORT}/mcp\n`);
+    const sslOptions = sslPfxPath
+      ? {
+          pfx: readFileSync(sslPfxPath),
+          passphrase: process.env.SSL_PFX_PASSPHRASE,
+        }
+      : {
+          cert: readFileSync(sslCertPath),
+          key: readFileSync(sslKeyPath),
+        };
+    httpServer = createHttpsServer(sslOptions, app).listen(PORT, HOST, () => {
+      process.stderr.write(`TOTVS RM MCP Server iniciado (StreamableHTTP), escutando em ${HOST}:${PORT} (${protocol}; MCP /mcp)\n`);
     });
   } else {
-    httpServer = app.listen(PORT, () => {
-      process.stderr.write(`TOTVS RM MCP Server iniciado (StreamableHTTP) em http://localhost:${PORT}/mcp\n`);
+    httpServer = app.listen(PORT, HOST, () => {
+      process.stderr.write(`TOTVS RM MCP Server iniciado (StreamableHTTP), escutando em ${HOST}:${PORT} (${protocol}; MCP /mcp)\n`);
     });
   }
 

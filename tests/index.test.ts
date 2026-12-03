@@ -51,8 +51,9 @@ vi.mock('express', async () => {
     use: vi.fn().mockReturnThis(),
     get: vi.fn().mockReturnThis(),
     all: vi.fn().mockReturnThis(),
-    listen: vi.fn((_port, cb) => {
-      cb?.();
+    listen: vi.fn((_port, ...args) => {
+      const callback = args.find(arg => typeof arg === 'function');
+      if (typeof callback === 'function') callback();
       return { close: vi.fn() };
     }),
   };
@@ -68,7 +69,12 @@ describe('index', () => {
     vi.restoreAllMocks();
     delete process.env.MCP_TRANSPORT;
     delete process.env.MCP_API_KEY;
+    delete process.env.MCP_HOST;
     delete process.env.PORT;
+    delete process.env.SSL_CERT_PATH;
+    delete process.env.SSL_KEY_PATH;
+    delete process.env.SSL_PFX_PATH;
+    delete process.env.SSL_PFX_PASSPHRASE;
   });
 
   describe('createMcpServer (via stdio)', () => {
@@ -101,6 +107,29 @@ describe('index', () => {
 
     it('deve iniciar servidor HTTP sem erros', async () => {
       await expect(import('../src/index.js')).resolves.toBeDefined();
+    });
+
+    it('deve recusar conexões de rede sem configurar HTTPS', async () => {
+      process.env.MCP_HOST = '0.0.0.0';
+      const exitSpy = vi.spyOn(process, 'exit').mockReturnValue(undefined as never);
+      const stderrSpy = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+
+      await import('../src/index.js');
+
+      expect(stderrSpy).toHaveBeenCalledWith(expect.stringContaining('HTTPS é obrigatório'));
+      expect(exitSpy).toHaveBeenCalledWith(1);
+    });
+
+    it('deve recusar conexões de rede sem token de autenticação', async () => {
+      process.env.MCP_HOST = '0.0.0.0';
+      process.env.SSL_PFX_PATH = 'unused.pfx';
+      const exitSpy = vi.spyOn(process, 'exit').mockReturnValue(undefined as never);
+      const stderrSpy = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+
+      await import('../src/index.js');
+
+      expect(stderrSpy).toHaveBeenCalledWith(expect.stringContaining('MCP_API_KEY é obrigatório'));
+      expect(exitSpy).toHaveBeenCalledWith(1);
     });
   });
 

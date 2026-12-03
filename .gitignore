@@ -5,3 +5,6 @@ docs/
 .vs/
 .env
 coverage/
+certs/*.pfx
+certs/*.cer
+certs/*.key
