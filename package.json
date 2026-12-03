@@ -9,6 +9,7 @@
     "start": "node --env-file=.env --env-file=dist/.env dist/index.js",
     "start:stdio": "node --env-file=.env --env-file=dist/.env dist/index.js",
     "start:http": "node --env-file=.env --env-file=dist/.env dist/index.js",
+    "start:https": "node --env-file=.env C:\\MCP\\totvs-rm-database-mcp-server\\index.js",
     "dev": "tsc --watch",
     "extract": "node --no-warnings=ExperimentalWarning --env-file=.env extract-rag.mjs",
     "test": "vitest run",

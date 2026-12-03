@@ -290,11 +290,11 @@
   <aside class="sidebar">
     <div class="sidebar-section">
       <label>URL do Servidor</label>
-      <input id="serverUrl" type="url" value="http://localhost:3000/mcp" />
+      <input id="serverUrl" type="url" value="" />
     </div>
     <div class="sidebar-section">
-      <label>API Key (Bearer)</label>
-      <input id="apiKey" type="text" value="" />
+      <label>MCP_API_KEY (copie do .env)</label>
+      <input id="apiKey" type="password" value="" placeholder="Somente o valor, sem Bearer" />
     </div>
     <div class="sidebar-section" style="display:flex;gap:8px;flex-wrap:wrap">
       <button class="btn btn-primary" id="btnConnect">
@@ -559,6 +559,11 @@ async function mcpPost(body) {
 
   if (!res.ok) {
     const errText = await res.text();
+    if (res.status === 401) {
+      localStorage.removeItem('mcp_api_key');
+      $('apiKey').value = '';
+      throw new Error('HTTP 401: copie somente o valor de MCP_API_KEY do .env, sem o prefixo Bearer.');
+    }
     throw new Error(`HTTP ${res.status}: ${errText}`);
   }
 
@@ -1017,8 +1022,21 @@ function escHtml(str) {
 // Restaura credenciais salvas no localStorage
 const savedKey = localStorage.getItem('mcp_api_key');
 if (savedKey) $('apiKey').value = savedKey;
+const defaultServerUrl = new URL('/mcp', window.location.href);
+$('serverUrl').value = defaultServerUrl.href;
 const savedUrl = localStorage.getItem('mcp_server_url');
-if (savedUrl) $('serverUrl').value = savedUrl;
+if (savedUrl) {
+  try {
+    const parsedSavedUrl = new URL(savedUrl);
+    if (parsedSavedUrl.origin === defaultServerUrl.origin) {
+      $('serverUrl').value = parsedSavedUrl.href;
+    } else {
+      localStorage.removeItem('mcp_server_url');
+    }
+  } catch {
+    localStorage.removeItem('mcp_server_url');
+  }
+}
 
 buildSidebar();
 </script>
