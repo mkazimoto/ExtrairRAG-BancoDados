@@ -100,6 +100,14 @@ Gere um certificado de servidor autoassinado para o nome DNS ou IP pelo qual os 
 
 O script cria `certs\mcp-server.pfx` (chave privada) e `certs\mcp-server.cer` (certificado público), pedindo uma senha para o PFX. O `.pfx` fica ignorado pelo Git. Confie no `.cer` no Windows de cada computador cliente antes de conectar (abra `certmgr.msc` e importe em **Autoridades de Certificação Raiz Confiáveis > Certificados**). Nunca distribua o arquivo PFX.
 
+Para parar o servidor atual, gerar um novo certificado para o hostname deste computador, confiá-lo no usuário Windows atual e iniciar o HTTPS em primeiro plano, execute na raiz do projeto:
+
+```bat
+Executar.bat
+```
+
+O script só encerra um processo Node que corresponda ao servidor MCP deste projeto; se a porta estiver ocupada por outro programa, ele interrompe o fluxo sem encerrá-lo. Mantenha a janela aberta enquanto o servidor estiver em execução e use `Ctrl+C` para pará-lo. O certificado é confiado apenas neste usuário do Windows; outros computadores clientes ainda precisam confiar no arquivo `.cer`.
+
 No `.env` do computador servidor, configure:
 
 ```dotenv

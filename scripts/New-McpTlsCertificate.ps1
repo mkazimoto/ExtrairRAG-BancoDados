@@ -1,6 +1,7 @@
 param(
     [string]$DnsName,
-    [string]$IpAddress
+    [string]$IpAddress,
+    [switch]$TrustCertificate
 )
 
 $ErrorActionPreference = 'Stop'
@@ -47,9 +48,20 @@ $pfxPassword = if ($env:SSL_PFX_PASSPHRASE) {
     Read-Host 'Senha para proteger a chave privada PFX' -AsSecureString
 }
 
-Export-PfxCertificate -Cert $certificate -FilePath $pfxPath -Password $pfxPassword | Out-Null
-Export-Certificate -Cert $certificate -FilePath $publicCertPath | Out-Null
+Export-PfxCertificate -Cert $certificate -FilePath $pfxPath -Password $pfxPassword -Force | Out-Null
+Export-Certificate -Cert $certificate -FilePath $publicCertPath -Force | Out-Null
+
+if ($TrustCertificate) {
+    & certutil.exe -user -addstore -f Root $publicCertPath | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        throw 'Falha ao confiar no certificado no repositório do usuário atual.'
+    }
+}
 
 Write-Host "PFX privado: $pfxPath"
 Write-Host "Certificado público: $publicCertPath"
-Write-Host 'Importe o CER no repositório de autoridades raiz confiáveis de cada computador cliente.'
+if ($TrustCertificate) {
+    Write-Host 'Certificado confiado no Windows do usuário atual.'
+} else {
+    Write-Host 'Importe o CER no repositório de autoridades raiz confiáveis dos computadores clientes.'
+}
