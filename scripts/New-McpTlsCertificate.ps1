@@ -1,5 +1,5 @@
 param(
-    [string]$DnsName,
+    [string]$DnsName = 'desktop-marcos',
     [string]$IpAddress,
     [switch]$TrustCertificate
 )
