@@ -90,7 +90,7 @@ Por padrão, o listener HTTP fica restrito ao próprio computador (`127.0.0.1`).
 
 ### HTTPS na LAN (Windows)
 
-Gere um certificado de servidor autoassinado para o nome DNS ou IP pelo qual os clientes acessarão o MCP. Execute no PowerShell a partir da raiz do projeto:
+Instale o OpenSSL (1.1.1 ou posterior) e confirme que `openssl.exe` está no `PATH` (o script também procura em locais padrão do OpenSSL e do Git for Windows). Gere um certificado de servidor autoassinado para o nome DNS ou IP pelo qual os clientes acessarão o MCP. Execute no PowerShell a partir da raiz do projeto:
 
 ```powershell
 .\scripts\New-McpTlsCertificate.ps1 -DnsName "mcp-servidor"
@@ -98,7 +98,7 @@ Gere um certificado de servidor autoassinado para o nome DNS ou IP pelo qual os 
 .\scripts\New-McpTlsCertificate.ps1 -IpAddress "192.168.1.50"
 ```
 
-O script cria `certs\mcp-server.pfx` (chave privada) e `certs\mcp-server.cer` (certificado público), pedindo uma senha para o PFX. O `.pfx` fica ignorado pelo Git. Confie no `.cer` no Windows de cada computador cliente antes de conectar (abra `certmgr.msc` e importe em **Autoridades de Certificação Raiz Confiáveis > Certificados**). Nunca distribua o arquivo PFX.
+O script usa OpenSSL para gerar `certs\mcp-server.pfx` (chave privada) e `certs\mcp-server.cer` (certificado público), pedindo uma senha para o PFX se `SSL_PFX_PASSPHRASE` não estiver definida no ambiente. A configuração existente de `SSL_PFX_PATH` e `SSL_PFX_PASSPHRASE` continua válida. O `.pfx` fica ignorado pelo Git. Confie no `.cer` no Windows de cada computador cliente antes de conectar (abra `certmgr.msc` e importe em **Autoridades de Certificação Raiz Confiáveis > Certificados**). Nunca distribua o arquivo PFX.
 
 Para parar o servidor atual, gerar um novo certificado para o hostname deste computador, confiá-lo no usuário Windows atual e iniciar o HTTPS em primeiro plano, execute na raiz do projeto:
 
