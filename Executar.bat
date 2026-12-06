@@ -50,19 +50,37 @@ if not exist "C:\MCP\totvs-rm-database-mcp-server\index.js" (
     exit /b 1
 )
 
+set "GENERATE_CERTIFICATE="
+if not exist "%EXPECTED_PFX%" set "GENERATE_CERTIFICATE=1"
+if exist "%EXPECTED_PFX%" if not exist "%~dp0certs\mcp-server.cer" (
+    echo ERRO: certificado publico certs\mcp-server.cer nao encontrado.
+    echo Regenere o par de certificados antes de iniciar.
+    exit /b 1
+)
+if defined GENERATE_CERTIFICATE if exist "%~dp0certs\mcp-server.cer" (
+    echo ERRO: PFX nao encontrado, mas o certificado publico ja existe.
+    echo Regenere o par de certificados antes de iniciar.
+    exit /b 1
+)
+
 set "PORT=%MCP_PORT%"
 set "MCP_HOST=0.0.0.0"
+set "MCP_TRANSPORT=http"
 
 echo [1/3] Parando o servidor HTTPS, se estiver executando...
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\Stop-McpHttps.ps1"
 if errorlevel 1 goto :failed
 
-echo [2/3] Gerando e confiando o certificado para %COMPUTERNAME%...
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\New-McpTlsCertificate.ps1" -DnsName "%COMPUTERNAME%" -TrustCertificate
-if errorlevel 1 goto :failed
+if defined GENERATE_CERTIFICATE (
+    echo [2/3] Gerando e confiando o certificado para %COMPUTERNAME%...
+    powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\New-McpTlsCertificate.ps1" -DnsName "%COMPUTERNAME%" -TrustCertificate
+    if errorlevel 1 goto :failed
+) else (
+    echo [2/3] Usando o certificado existente em certs\mcp-server.pfx.
+)
 
 echo [3/3] Iniciando o servidor HTTPS na porta %PORT%...
-echo A URL MCP usa o hostname: https://%COMPUTERNAME%:%PORT%/mcp
+echo Use https://HOST_OU_IP_DO_CERTIFICADO:%PORT%/mcp a partir dos clientes.
 call npm run start:https
 set "EXIT_CODE=%ERRORLEVEL%"
 endlocal & exit /b %EXIT_CODE%

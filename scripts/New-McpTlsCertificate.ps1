@@ -1,5 +1,5 @@
 param(
-    [string]$DnsName = 'desktop-marcos',
+    [string]$DnsName,
     [string]$IpAddress,
     [switch]$TrustCertificate
 )
@@ -7,7 +7,10 @@ param(
 $ErrorActionPreference = 'Stop'
 
 if (-not $DnsName -and -not $IpAddress) {
-    throw 'Informe -DnsName ou -IpAddress com o endereço usado pelos clientes MCP.'
+    $DnsName = $env:COMPUTERNAME
+    if (-not $DnsName) {
+        throw 'Informe -DnsName ou -IpAddress com o endereço usado pelos clientes MCP.'
+    }
 }
 
 $opensslCommand = Get-Command openssl.exe -CommandType Application -ErrorAction SilentlyContinue
