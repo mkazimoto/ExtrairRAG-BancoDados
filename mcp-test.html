@@ -303,9 +303,6 @@
       </button>
       <button class="btn btn-ghost btn-sm" id="btnDisconnect" disabled>Encerrar</button>
       <span id="sessionLabel" style="font-size:.7rem;color:var(--text-dim);align-self:center;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
-      <button class="btn btn-ghost btn-sm" id="btnRunBatch" type="button" title="Executar Run.bat neste servidor">
-        Executar Run.bat
-      </button>
     </div>
 
     <nav class="tool-list" id="toolList">
@@ -621,30 +618,6 @@ $('btnConnect').addEventListener('click', async () => {
     $('btnConnect').disabled = false;
     log(`✗ ${err.message}`, 'err');
     toast(err.message, 'error', 5000);
-  }
-});
-
-$('btnRunBatch').addEventListener('click', async () => {
-  if (!window.confirm('Run.bat atualizará o projeto e reiniciará serviços do Windows no servidor. Deseja continuar?')) return;
-
-  const button = $('btnRunBatch');
-  button.disabled = true;
-  try {
-    const headers = {};
-    const apiKey = $('apiKey').value.trim();
-    if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
-
-    const response = await fetch('/run', { method: 'POST', headers });
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.error || `HTTP ${response.status}`);
-
-    log('✓ Run.bat iniciado no servidor.', 'res');
-    toast('Run.bat iniciado no servidor.', 'success', 5000);
-  } catch (err) {
-    log(`✗ ${err.message}`, 'err');
-    toast(err.message, 'error', 5000);
-  } finally {
-    button.disabled = false;
   }
 });
 
