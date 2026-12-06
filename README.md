@@ -108,6 +108,8 @@ Para parar o servidor atual e iniciar o HTTPS em primeiro plano, execute na raiz
 Executar.bat
 ```
 
+Na página local de teste (`/`), o botão **Executar Run.bat** inicia o script de atualização neste computador. Por segurança, a ação exige a chave MCP configurada e só aceita chamadas locais da própria página; confirme antes de prosseguir, pois o script atualiza o projeto e reinicia serviços.
+
 Na primeira execução, se não houver certificado, o script gera um para o hostname deste computador e o confia no usuário Windows atual. Nas próximas execuções, reutiliza o par existente, preservando a confiança dos clientes. Para acessar por IP, gere antes o certificado com `-IpAddress` (e, se necessário, `-DnsName`); use um endereço estável e acessível pelos clientes. Executar novamente `New-McpTlsCertificate.ps1` substitui o par: os clientes precisarão confiar no novo `.cer`.
 
 O script só encerra um processo Node que corresponda ao servidor MCP deste projeto; se a porta estiver ocupada por outro programa, ele interrompe o fluxo sem encerrá-lo. Mantenha a janela aberta enquanto o servidor estiver em execução e use `Ctrl+C` para pará-lo. Outros computadores clientes precisam confiar no arquivo `.cer`.

@@ -1,11 +1,13 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import { spawn } from 'node:child_process';
 import express from 'express';
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { isIP } from 'node:net';
 import { createServer as createHttpsServer } from 'node:https';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { registerDocTools } from './tools/doc-tools.js';
 import { registerSqlValidator } from './tools/sql-validator.js';
@@ -16,6 +18,13 @@ const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
 const HOST = process.env.MCP_HOST ?? '127.0.0.1';
 const API_KEY = process.env.MCP_API_KEY ?? '';
 const TRANSPORT = (process.env.MCP_TRANSPORT ?? 'http').toLowerCase();
+
+export function isLoopbackAddress(address: string | undefined): boolean {
+  if (!address) return false;
+  const normalizedAddress = address.startsWith('::ffff:') ? address.slice(7) : address;
+  return normalizedAddress === '::1' ||
+    (isIP(normalizedAddress) === 4 && normalizedAddress.startsWith('127.'));
+}
 
 /** Cria o servidor MCP com todas as ferramentas e recursos registrados */
 function createMcpServer(): McpServer {
@@ -103,6 +112,54 @@ async function startHttp(): Promise<void> {
     const html = readFileSync(join(__dirname, 'mcp-test.html'), 'utf-8');
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.send(html);
+  });
+
+  app.post('/run', requireApiKey, (req, res) => {
+    if (!API_KEY) {
+      res.status(503).json({ error: 'Configure MCP_API_KEY para habilitar a execução do Run.bat.' });
+      return;
+    }
+
+    if (!isLoopbackAddress(req.socket.remoteAddress)) {
+      res.status(403).json({ error: 'A execução do Run.bat está disponível somente na máquina do servidor.' });
+      return;
+    }
+
+    const expectedOrigin = `${req.protocol}://${req.get('host')}`;
+    if (req.get('origin') !== expectedOrigin) {
+      res.status(403).json({ error: 'Origem da solicitação não autorizada.' });
+      return;
+    }
+
+    if (process.platform !== 'win32') {
+      res.status(501).json({ error: 'A execução do Run.bat está disponível somente no Windows.' });
+      return;
+    }
+
+    const runBatPath = resolve(process.cwd(), 'Run.bat');
+    if (!existsSync(runBatPath)) {
+      res.status(404).json({ error: `Run.bat não encontrado em ${runBatPath}.` });
+      return;
+    }
+
+    const child = spawn('cmd.exe', ['/d', '/s', '/c', `start "" "${runBatPath}"`], {
+      cwd: dirname(runBatPath),
+      detached: true,
+      stdio: 'ignore',
+      windowsHide: false,
+    });
+
+    child.once('error', (error) => {
+      process.stderr.write(`Falha ao iniciar Run.bat: ${error.message}\n`);
+      if (!res.headersSent) {
+        res.status(500).json({ error: 'Não foi possível iniciar Run.bat.' });
+      }
+    });
+
+    child.once('spawn', () => {
+      child.unref();
+      res.status(202).json({ message: 'Run.bat iniciado no servidor.' });
+    });
   });
 
   // Mapa de transports ativos por sessionId

@@ -1,13 +1,4 @@
-{
-  "servers": {
-    "totvs-rm-database-mcp-server": {
-      "type": "http",
-      "url": "https://${input:MCP_SERVER_HOST_V3}:3001/mcp",
-      "headers": {
-        "Authorization": "Bearer ${input:MCP_TOTVS_RM_DATABASE_TOKEN_V2}"
-      }
-    }
-  },
+c,
   "inputs": [
     {
       "id": "MCP_TOTVS_RM_DATABASE_TOKEN_V2",

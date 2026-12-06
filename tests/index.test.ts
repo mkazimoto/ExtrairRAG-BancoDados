@@ -50,6 +50,7 @@ vi.mock('express', async () => {
   const mockApp = {
     use: vi.fn().mockReturnThis(),
     get: vi.fn().mockReturnThis(),
+    post: vi.fn().mockReturnThis(),
     all: vi.fn().mockReturnThis(),
     listen: vi.fn((_port, ...args) => {
       const callback = args.find(arg => typeof arg === 'function');
@@ -94,6 +95,24 @@ describe('index', () => {
 
       expect(registerDocTools).toHaveBeenCalled();
       expect(registerSqlValidator).toHaveBeenCalled();
+    });
+  });
+
+  describe('isLoopbackAddress', () => {
+    beforeEach(() => {
+      vi.resetModules();
+      process.env.MCP_TRANSPORT = 'stdio';
+    });
+
+    it('reconhece endereços locais IPv4, IPv6 e IPv4 mapeado em IPv6', async () => {
+      const { isLoopbackAddress } = await import('../src/index.js');
+
+      expect(isLoopbackAddress('127.0.0.1')).toBe(true);
+      expect(isLoopbackAddress('127.0.0.2')).toBe(true);
+      expect(isLoopbackAddress('::1')).toBe(true);
+      expect(isLoopbackAddress('::ffff:127.0.0.1')).toBe(true);
+      expect(isLoopbackAddress('192.168.1.10')).toBe(false);
+      expect(isLoopbackAddress(undefined)).toBe(false);
     });
   });
 
