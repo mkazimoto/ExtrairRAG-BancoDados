@@ -2,9 +2,9 @@
   "mcpServers": {
     "totvs-rm-database-mcp-server": {
       "type": "http",
-      "url": "https://bhn050104613:3001/mcp",
+      "url": "https://BH-ENG-AUTTOP01:3001/mcp",
       "headers": {
-        "Authorization": "Bearer ${env:MCP_TOTVS_RM_DATABASE_TOKEN}"
+        "Authorization": "Bearer ${MCP_TOTVS_RM_DATABASE_TOKEN}"
       },
       "disabled": false
     }
